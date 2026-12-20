@@ -1,0 +1,14 @@
+{
+  "name": "luatester",
+  "account_id": "7d0d21fd2b1d22ec1fb646812f6f779d",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-10-19",
+  "workers_dev": true,
+  "rules": [
+    {
+      "type": "Text",
+      "globs": ["**/*.lua"],
+      "fallthrough": true
+    }
+  ]
+}
