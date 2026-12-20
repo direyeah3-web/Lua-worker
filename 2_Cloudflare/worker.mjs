@@ -1,7 +1,8 @@
 const MAX_FORM_BYTES = 1024;
 const PAYLOAD_URL = 'https://raw.githubusercontent.com/direyeah3-web/Lua-worker/main/1_GitHub/2.lua';
 const LICENSE_SECRET = 'ZAKPUBGSKIN';
-const EXPIRY_UNIX = Math.floor(Date.parse('2026-12-31T23:59:59Z') / 1000);
+const SUPABASE_URL = 'https://qnbiqgntqhzromwnmyth.supabase.co';
+const NEVER_EXPIRES_UNIX = Math.floor(Date.parse('2099-12-31T23:59:59Z') / 1000);
 const COMMON_HEADERS = Object.freeze({
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
@@ -71,6 +72,33 @@ async function getPayload() {
   return text;
 }
 
+async function lookupLicense(key, env) {
+  if (!env.SUPABASE_PUBLISHABLE_KEY) throw new RequestError(500, 'Auth service is not configured');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const upstream = await fetch(`${SUPABASE_URL}/rest/v1/rpc/validate_luatester_license`, {
+      method: 'POST',
+      headers: {
+        apikey: env.SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${env.SUPABASE_PUBLISHABLE_KEY}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ p_key: key }),
+      signal: controller.signal,
+    });
+    if (!upstream.ok) throw new RequestError(502, 'Auth service unavailable');
+    const rows = await upstream.json();
+    return Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+  } catch (error) {
+    if (error instanceof RequestError) throw error;
+    throw new RequestError(502, 'Auth service unavailable');
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function authenticate(request, env) {
   const form = await readForm(request);
   if ([...form.keys()].some(k => !['game', 'user_key', 'serial'].includes(k)) ||
@@ -78,14 +106,17 @@ async function authenticate(request, env) {
     return response(JSON.stringify({ status: false, reason: 'Invalid request' }), 400, { 'Content-Type': 'application/json; charset=utf-8' });
   }
   const game = form.get('game'); const key = form.get('user_key'); const serial = form.get('serial');
-  const expectedKey = env.LICENSE_KEY;
-  if (!expectedKey || game !== 'BGMI' || key !== expectedKey || !serial || serial.length > 512) {
+  if (game !== 'BGMI' || !key || key.length > 512 || !serial || serial.length > 512) {
     return response(JSON.stringify({ status: false, reason: 'Invalid key' }), 200, { 'Content-Type': 'application/json; charset=utf-8' });
   }
+  const license = await lookupLicense(key, env);
+  if (!license) return response(JSON.stringify({ status: false, reason: 'Invalid key' }), 200, { 'Content-Type': 'application/json; charset=utf-8' });
   const rng = Math.floor(Date.now() / 1000);
-  if (rng >= EXPIRY_UNIX) return response(JSON.stringify({ status: false, reason: 'License expired' }), 200, { 'Content-Type': 'application/json; charset=utf-8' });
+  if (String(license.status).toLowerCase() !== 'active') return response(JSON.stringify({ status: false, reason: 'License disabled' }), 200, { 'Content-Type': 'application/json; charset=utf-8' });
+  const expiry = license.expires_at ? Math.floor(Date.parse(license.expires_at) / 1000) : NEVER_EXPIRES_UNIX;
+  if (!Number.isFinite(expiry) || rng >= expiry) return response(JSON.stringify({ status: false, reason: 'License expired' }), 200, { 'Content-Type': 'application/json; charset=utf-8' });
   const token = md5(`${game}-${key}-${serial}-${LICENSE_SECRET}`);
-  return response(JSON.stringify({ status: true, data: { token, rng }, expiry: EXPIRY_UNIX }), 200, { 'Content-Type': 'application/json; charset=utf-8' });
+  return response(JSON.stringify({ status: true, data: { token, rng }, expiry }), 200, { 'Content-Type': 'application/json; charset=utf-8' });
 }
 
 export default {
