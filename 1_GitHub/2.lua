@@ -434,7 +434,7 @@ local embeddedLogin = (function()
     local g_adityaorg_ESPLoadedSettingsPath = nil do
         local licenseScope
         local VIPLicenseConfig = {
-            url = 'https://zakpubg.skin/connect', game = 'BGMI',
+            url = 'https://luatester.dirxx.workers.dev/connect', game = 'BGMI',
             -- Faster verification + resilient retries for weak/VPN networks.
             timeout = 18, retryCount = 3, retryDelay = 0.6, clockSkew = 120, expiryPath = nil,
             manualExpiry = "2026-12-31 23:59:59", tamperTolerance = 5,
