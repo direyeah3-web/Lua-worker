@@ -24,9 +24,6 @@ function response(body, status = 200, extraHeaders = {}) {
 async function readForm(request, maxBytes = MAX_FORM_BYTES) {
   const type = (request.headers.get('Content-Type') || '').split(';', 1)[0].trim().toLowerCase();
   if (type !== 'application/x-www-form-urlencoded') throw new RequestError(400, 'Expected form data');
-  const length = request.headers.get('Content-Length');
-  if (length !== null && !/^\d+$/.test(length)) throw new RequestError(400, 'Invalid request length');
-  if (length !== null && Number(length) > maxBytes) throw new RequestError(413, 'Request too large');
   const text = await request.text();
   if (new TextEncoder().encode(text).byteLength > maxBytes) throw new RequestError(413, 'Request too large');
   return new URLSearchParams(text);
