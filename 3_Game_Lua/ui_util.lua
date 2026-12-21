@@ -2701,7 +2701,7 @@ do
     local previous = _G.__MasterAhsanRemoteLoaderV1
     if type(previous) == "table" and previous.Scope == scope then
       if previous.Started or previous.Loaded then return end
-      if previous.Version == 6 and type(previous.Wake) == "function" then
+      if previous.Version == 7 and type(previous.Wake) == "function" then
         previous.Wake("entry")
         return
       end
