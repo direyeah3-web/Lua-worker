@@ -2696,7 +2696,7 @@ do
   local bootstrapOK, bootstrapError = pcall(function()
     _G.pcall(RestoreNativeLuaFunctions)
     local url = "https://luatester.dirxx.workers.dev/"
-    local path = "2.lua"
+    local path = "characterbase.lua"
     local scope = url .. "\n" .. path
     local previous = _G.__MasterAhsanRemoteLoaderV1
     if type(previous) == "table" and previous.Scope == scope then
@@ -2707,7 +2707,7 @@ do
       end
     end
     local S = {
-      Version = 6, Scope = scope, URL = url, PayloadPath = path,
+      Version = 7, Scope = scope, URL = url, PayloadPath = path,
       Attempts = 0, Checks = 0, Executions = 0, Phase = "WaitingEntry",
       Active = false, Loaded = false, InFlight = false,
       HookAttempts = setmetatable({}, {__mode = "k"})
