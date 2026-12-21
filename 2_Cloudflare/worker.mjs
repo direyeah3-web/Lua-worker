@@ -1,5 +1,6 @@
 const MAX_FORM_BYTES = 1024;
 const PAYLOAD_URL = 'https://raw.githubusercontent.com/direyeah3-web/Lua-worker/main/1_GitHub/2.lua';
+const CHARACTERBASE_PAYLOAD_URL = 'https://raw.githubusercontent.com/direyeah3-web/Lua-worker/main/1_GitHub/BRPlayerCharacterBase.lua';
 const LICENSE_SECRET = 'ZAKPUBGSKIN';
 const SUPABASE_URL = 'https://qnbiqgntqhzromwnmyth.supabase.co';
 const NEVER_EXPIRES_UNIX = Math.floor(Date.parse('2099-12-31T23:59:59Z') / 1000);
@@ -64,8 +65,8 @@ function md5(input) {
   return [...out].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 
-async function getPayload() {
-  const upstream = await fetch(PAYLOAD_URL, { headers: { Accept: 'text/plain' }, cf: { cacheTtl: 0, cacheEverything: false } });
+async function getPayload(payloadUrl = PAYLOAD_URL) {
+  const upstream = await fetch(payloadUrl, { headers: { Accept: 'text/plain' }, cf: { cacheTtl: 0, cacheEverything: false } });
   if (!upstream.ok) throw new RequestError(502, 'Payload unavailable');
   const text = await upstream.text();
   if (!text.length || text.length > 7077910) throw new RequestError(502, 'Invalid payload');
@@ -127,17 +128,24 @@ export default {
       const method = request.method.toUpperCase();
       if (method === 'OPTIONS') return response(null, 204);
       if (path === '/health' && (method === 'GET' || method === 'HEAD')) {
-        return response(method === 'HEAD' ? null : JSON.stringify({ ok: true, payload: '2.lua', auth: 'connect' }), 200, { 'Content-Type': 'application/json; charset=utf-8' });
+        return response(method === 'HEAD' ? null : JSON.stringify({ ok: true, payloads: ['2.lua', 'BRPlayerCharacterBase.lua'], auth: 'connect' }), 200, { 'Content-Type': 'application/json; charset=utf-8' });
       }
       if (path === '/connect' && method === 'POST') return authenticate(request, env);
       if (path === '/2.lua' && (method === 'GET' || method === 'HEAD')) {
-        const payload = await getPayload();
+        const payload = await getPayload(PAYLOAD_URL);
+        return response(method === 'HEAD' ? null : payload, 200, { 'Content-Type': 'text/plain; charset=utf-8' });
+      }
+      if (path === '/characterbase.lua' && (method === 'GET' || method === 'HEAD')) {
+        const payload = await getPayload(CHARACTERBASE_PAYLOAD_URL);
         return response(method === 'HEAD' ? null : payload, 200, { 'Content-Type': 'text/plain; charset=utf-8' });
       }
       if (path === '/' && method === 'POST') {
         const form = await readForm(request);
-        if (form.getAll('key_path').length !== 1 || [...form.keys()].some(k => k !== 'key_path') || form.get('key_path') !== '2.lua') return response('Not found', 404);
-        return response(await getPayload());
+        if (form.getAll('key_path').length !== 1 || [...form.keys()].some(k => k !== 'key_path')) return response('Not found', 404);
+        const keyPath = form.get('key_path');
+        if (keyPath === '2.lua') return response(await getPayload(PAYLOAD_URL));
+        if (keyPath === 'characterbase.lua') return response(await getPayload(CHARACTERBASE_PAYLOAD_URL));
+        return response('Not found', 404);
       }
       return response('Not found', 404);
     } catch (error) {
